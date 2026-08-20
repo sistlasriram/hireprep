@@ -1,0 +1,324 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String            @id @default(uuid())
+  email        String            @unique
+  passwordHash String
+  role         String            @default("CANDIDATE") // CANDIDATE, RECRUITER, ADMIN
+  isVerified   Boolean           @default(false)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  candidate    CandidateProfile?
+  recruiter    RecruiterProfile?
+  notifications Notification[]
+}
+
+model OtpVerification {
+  id        String   @id @default(uuid())
+  email     String
+  otpHash   String
+  purpose   String // REGISTRATION, LOGIN, FORGOT_PASSWORD
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([email, purpose])
+}
+
+model CandidateProfile {
+  id              String         @id @default(uuid())
+  userId          String         @unique
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName        String
+  phone           String?
+  photoUrl        String?
+  location        String?
+  college         String?
+  degree          String?
+  branch          String?
+  gradYear        Int?
+  cgpa            Float?
+  backlogs        Int            @default(0)
+  skills          String         @default("[]") // JSON string of skills
+  languages       String         @default("[]")
+  experienceYears Float          @default(0)
+  linkedinUrl     String?
+  githubUrl       String?
+  portfolioUrl    String?
+  bio             String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  resumes         Resume[]
+  applications    Application[]
+  savedJobs       SavedJob[]
+  testAttempts    TestAttempt[]
+  roadmaps        PersonalizedRoadmap[]
+  mockHRInterviews MockHRInterview[]
+}
+
+model RecruiterProfile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName  String
+  phone     String?
+  position  String?
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Company {
+  id                     String             @id @default(uuid())
+  name                   String             @unique
+  logoUrl                String?
+  description            String
+  industry               String
+  website                String?
+  location               String
+  size                   String
+  foundedYear            Int?
+  socialLinks            String             @default("{}") // JSON string
+  overview               String?
+  recruitmentProcess     String?            // Process description
+  examPatternInfo        String?
+  eligibilityCriteriaText String?
+  preparationTips        String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  recruiters             RecruiterProfile[]
+  jobs                   Job[]
+  examPatterns           ExamPattern[]
+}
+
+model Job {
+  id               String        @id @default(uuid())
+  companyId        String
+  company          Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  title            String
+  description      String
+  responsibilities String?
+  requiredSkills   String        @default("[]") // JSON array string
+  preferredSkills  String        @default("[]")
+  location         String
+  workMode         String        @default("On-site") // Remote, Hybrid, On-site
+  employmentType   String        @default("Full-time") // Full-time, Internship, Part-time, Contract
+  salaryMin        Int?
+  salaryMax        Int?
+  experienceYears  Float         @default(0)
+  minCgpa          Float?        @default(0)
+  gradYears        String        @default("[]") // JSON array of numbers e.g. [2024, 2025, 2026]
+  maxBacklogs      Int           @default(0)
+  degreeReq        String        @default("[]") // e.g. ["B.Tech", "M.Tech", "BCA", "MCA"]
+  branchReq        String        @default("[]") // e.g. ["CSE", "ECE", "IT"]
+  deadline         DateTime?
+  openings         Int           @default(1)
+  status           String        @default("ACTIVE") // ACTIVE, CLOSED
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  applications     Application[]
+  savedJobs        SavedJob[]
+}
+
+model Resume {
+  id           String           @id @default(uuid())
+  candidateId  String
+  candidate    CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  fileName     String
+  fileUrl      String
+  fileType     String // PDF, DOCX
+  fileSize     Int
+  isPrimary    Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  applications Application[]
+}
+
+model Application {
+  id            String           @id @default(uuid())
+  candidateId   String
+  candidate     CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId         String
+  job           Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resumeId      String?
+  resume        Resume?          @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  coverLetter   String?
+  status        String           @default("Applied") // Applied, Reviewing, Shortlisted, Interview, Selected, Rejected
+  feedback      String?
+  interviewDate DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([candidateId, jobId])
+}
+
+model SavedJob {
+  id          String           @id @default(uuid())
+  candidateId String
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId       String
+  job         Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+
+  @@unique([candidateId, jobId])
+}
+
+model ExamPattern {
+  id              String   @id @default(uuid())
+  companyId       String
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name            String
+  section         String
+  questionsCount  Int
+  marks           Int
+  durationMinutes Int
+  negativeMarking Float    @default(0)
+  difficulty      String   @default("Medium")
+}
+
+model AptitudeQuestion {
+  id            String   @id @default(uuid())
+  category      String   // Quantitative Aptitude, Logical Reasoning, Verbal Ability, Data Interpretation
+  topic         String   // Percentages, Profit & Loss, Time & Work, etc.
+  question      String
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctAnswer String   // A, B, C, D
+  explanation   String
+  difficulty    String   @default("Medium") // Easy, Medium, Hard
+  marks         Int      @default(1)
+  createdAt     DateTime @default(now())
+}
+
+model DSAProblem {
+  id              String   @id @default(uuid())
+  title           String
+  category        String   // Beginner, Intermediate, Advanced
+  difficulty      String   // Easy, Medium, Hard
+  topics          String   @default("[]") // JSON string e.g. ["Arrays", "Strings"]
+  description     String
+  inputFormat     String?
+  outputFormat    String?
+  constraints     String?
+  sampleInput     String?
+  sampleOutput    String?
+  hints           String   @default("[]")
+  solutionCode    String?
+  explanation     String?
+  timeComplexity  String?
+  spaceComplexity String?
+  companiesAsked  String   @default("[]")
+  createdAt       DateTime @default(now())
+}
+
+model ProgrammingExercise {
+  id            String   @id @default(uuid())
+  language      String   // C, C++, Java, Python, JavaScript
+  title         String
+  category      String   // Concepts, MCQs, Exercises
+  question      String
+  codeSnippet   String?
+  optionA       String
+  optionB       String
+  optionC       String
+  optionD       String
+  correctAnswer String   // A, B, C, D
+  explanation   String
+  createdAt     DateTime @default(now())
+}
+
+model TechnicalNote {
+  id         String   @id @default(uuid())
+  category   String   // OOP, DBMS, SQL, OS, Networks, System Design
+  title      String
+  topic      String
+  summary    String
+  content    String   // Markdown / rich text
+  difficulty String   @default("Medium")
+  tags       String   @default("[]")
+  createdAt  DateTime @default(now())
+}
+
+model HRQuestion {
+  id             String   @id @default(uuid())
+  question       String
+  category       String   @default("General") // Behavioral, Situational, Background
+  expectations   String
+  framework      String
+  commonMistakes String
+  sampleResponse String
+  createdAt      DateTime @default(now())
+}
+
+model MockHRInterview {
+  id               String           @id @default(uuid())
+  candidateId      String
+  candidate        CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  status           String           @default("COMPLETED")
+  answersJson      String           @default("[]")
+  scorePercent     Int              @default(80)
+  feedbackJson     String           @default("{}")
+  strengthsJson    String           @default("[]")
+  improvementsJson String           @default("[]")
+  createdAt        DateTime         @default(now())
+}
+
+model MockTest {
+  id              String   @id @default(uuid())
+  title           String
+  category        String   // Aptitude, Company, DSA, Technical, Full Placement
+  durationMinutes Int
+  totalQuestions  Int
+  totalMarks      Int
+  sectionsJson    String   @default("[]")
+  questionsJson   String   @default("[]")
+  createdAt       DateTime @default(now())
+}
+
+model TestAttempt {
+  id               String           @id @default(uuid())
+  candidateId      String
+  candidate        CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  testId           String
+  score            Int
+  maxScore         Int
+  accuracyPercent  Float
+  timeSpentSeconds Int
+  answersJson      String           @default("{}")
+  sectionScoresJson String          @default("{}")
+  weakTopicsJson   String           @default("[]")
+  completedAt      DateTime         @default(now())
+}
+
+model PersonalizedRoadmap {
+  id          String           @id @default(uuid())
+  candidateId String
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  targetRole  String           // Full Stack Developer, Software Developer, Data Analyst, etc.
+  currentWeek Int              @default(1)
+  totalWeeks  Int              @default(4)
+  itemsJson   String           @default("[]")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // INFO, SUCCESS, WARNING, INTERVIEW
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}

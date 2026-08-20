@@ -1,0 +1,13 @@
+{
+  "/roadmap/page": "app/roadmap/page.js",
+  "/jobs/page": "app/jobs/page.js",
+  "/auth/login/page": "app/auth/login/page.js",
+  "/api/jobs/route": "app/api/jobs/route.js",
+  "/api/auth/me/route": "app/api/auth/me/route.js",
+  "/candidate/dashboard/page": "app/candidate/dashboard/page.js",
+  "/api/auth/logout/route": "app/api/auth/logout/route.js",
+  "/api/candidate/profile/route": "app/api/candidate/profile/route.js",
+  "/prepare/mock-hr/page": "app/prepare/mock-hr/page.js",
+  "/api/auth/login/route": "app/api/auth/login/route.js",
+  "/api/auth/verify-otp/route": "app/api/auth/verify-otp/route.js"
+}
