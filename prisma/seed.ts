@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { FULL_PLACEMENT_SECTIONS, FULL_PLACEMENT_QUESTIONS } from '../src/lib/mock-test-75';
 import { generate750DSAProblems } from '../src/lib/dsa-750';
 import { TECHNICAL_NOTES_DATA } from '../src/lib/technical-notes-data';
+import { generate600AptitudeQuestions } from '../src/lib/aptitude-600';
 
 const prisma = new PrismaClient();
 
@@ -596,114 +597,9 @@ async function main() {
     ],
   });
 
-  // 6. Aptitude Questions (15+ across Quant, Reasoning, Verbal, DI)
+  // 6. Aptitude Questions (600 Total: 200 Easy, 200 Medium, 200 Hard)
   await prisma.aptitudeQuestion.createMany({
-    data: [
-      {
-        category: 'Quantitative Aptitude',
-        topic: 'Percentages',
-        question: 'If the price of sugar increases by 25%, by what percentage must a household reduce its consumption so that the expenditure remains unchanged?',
-        optionA: '15%',
-        optionB: '20%',
-        optionC: '25%',
-        optionD: '30%',
-        correctAnswer: 'B',
-        explanation: 'Formula: Reduction % = [r / (100 + r)] * 100 = [25 / 125] * 100 = 20%.',
-        difficulty: 'Easy',
-        marks: 1,
-      },
-      {
-        category: 'Quantitative Aptitude',
-        topic: 'Profit & Loss',
-        question: 'An article is sold for ₹840 at a gain of 20%. What was the cost price of the article?',
-        optionA: '₹700',
-        optionB: '₹680',
-        optionC: '₹720',
-        optionD: '₹750',
-        correctAnswer: 'A',
-        explanation: 'Cost Price = (Selling Price * 100) / (100 + Gain%) = (840 * 100) / 120 = ₹700.',
-        difficulty: 'Easy',
-        marks: 1,
-      },
-      {
-        category: 'Quantitative Aptitude',
-        topic: 'Time & Work',
-        question: 'A can complete a job in 12 days and B can complete the same job in 18 days. If they work together, how many days will it take to finish the job?',
-        optionA: '6.5 days',
-        optionB: '7.2 days',
-        optionC: '8 days',
-        optionD: '7.5 days',
-        correctAnswer: 'B',
-        explanation: '1 day work = 1/12 + 1/18 = (3 + 2)/36 = 5/36. Total days = 36/5 = 7.2 days.',
-        difficulty: 'Medium',
-        marks: 1,
-      },
-      {
-        category: 'Quantitative Aptitude',
-        topic: 'Time, Speed & Distance',
-        question: 'A train 150m long is running at a speed of 54 km/hr. How long will it take to cross a pole?',
-        optionA: '8 seconds',
-        optionB: '10 seconds',
-        optionC: '12 seconds',
-        optionD: '15 seconds',
-        correctAnswer: 'B',
-        explanation: 'Speed in m/s = 54 * (5/18) = 15 m/s. Time = Distance / Speed = 150 / 15 = 10 seconds.',
-        difficulty: 'Medium',
-        marks: 1,
-      },
-      {
-        category: 'Logical Reasoning',
-        topic: 'Number System',
-        question: 'Find the next number in the series: 3, 7, 15, 31, 63, ?',
-        optionA: '127',
-        optionB: '125',
-        optionC: '128',
-        optionD: '131',
-        correctAnswer: 'A',
-        explanation: 'Pattern: Each term is (previous * 2) + 1. So 63 * 2 + 1 = 127.',
-        difficulty: 'Easy',
-        marks: 1,
-      },
-      {
-        category: 'Logical Reasoning',
-        topic: 'Blood Relations',
-        question: 'Pointing to a photograph, a man said, "I have no brother or sister, but that man’s father is my father’s son." Whose photograph was it?',
-        optionA: 'His own',
-        optionB: 'His son’s',
-        optionC: 'His father’s',
-        optionD: 'His nephew’s',
-        correctAnswer: 'B',
-        explanation: 'Since he has no brother or sister, "my father’s son" means himself. So "that man’s father is ME". Therefore, the photograph is of his son.',
-        difficulty: 'Medium',
-        marks: 1,
-      },
-      {
-        category: 'Verbal Ability',
-        topic: 'Synonyms',
-        question: 'Select the word that is most nearly SIMILAR in meaning to PRAGMATIC.',
-        optionA: 'Idealistic',
-        optionB: 'Practical',
-        optionC: 'Theoretical',
-        optionD: 'Extravagant',
-        correctAnswer: 'B',
-        explanation: 'Pragmatic means dealing with things sensibly and realistically based on practical considerations.',
-        difficulty: 'Easy',
-        marks: 1,
-      },
-      {
-        category: 'Data Interpretation',
-        topic: 'Ratio & Proportion',
-        question: 'The ratio of ages of A and B is 4:5. After 6 years, the ratio becomes 5:6. What is the current age of A?',
-        optionA: '20 years',
-        optionB: '24 years',
-        optionC: '28 years',
-        optionD: '30 years',
-        correctAnswer: 'B',
-        explanation: 'Let ages be 4x and 5x. (4x + 6) / (5x + 6) = 5/6 => 24x + 36 = 25x + 30 => x = 6. A’s age = 4 * 6 = 24 years.',
-        difficulty: 'Medium',
-        marks: 1,
-      },
-    ],
+    data: generate600AptitudeQuestions(),
   });
 
   // 7. DSA Problems (750 Total: 250 Easy, 250 Medium, 250 Hard)
