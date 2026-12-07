@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { FULL_PLACEMENT_SECTIONS, FULL_PLACEMENT_QUESTIONS } from '../src/lib/mock-test-75';
+import { generate750DSAProblems } from '../src/lib/dsa-750';
 
 const prisma = new PrismaClient();
 
@@ -704,64 +705,28 @@ async function main() {
     ],
   });
 
-  // 7. DSA Problems
+  // 7. DSA Problems (750 Total: 250 Easy, 250 Medium, 250 Hard)
+  const dsa750 = generate750DSAProblems().map((p) => ({
+    title: p.title,
+    category: p.category,
+    difficulty: p.difficulty,
+    topics: JSON.stringify(p.topics),
+    description: p.description,
+    inputFormat: p.inputFormat,
+    outputFormat: p.outputFormat,
+    constraints: p.constraints,
+    sampleInput: p.sampleInput,
+    sampleOutput: p.sampleOutput,
+    hints: JSON.stringify(p.hints),
+    solutionCode: p.solutionCode,
+    explanation: p.explanation,
+    timeComplexity: p.timeComplexity,
+    spaceComplexity: p.spaceComplexity,
+    companiesAsked: JSON.stringify(p.companiesAsked),
+  }));
+
   await prisma.dSAProblem.createMany({
-    data: [
-      {
-        title: 'Two Sum',
-        category: 'Beginner',
-        difficulty: 'Easy',
-        topics: JSON.stringify(['Arrays', 'Hashing']),
-        description: 'Given an array of integers `nums` and an integer `target`, return indices of the two numbers such that they add up to `target`. You may assume that each input would have exactly one solution.',
-        inputFormat: 'nums = [2,7,11,15], target = 9',
-        outputFormat: '[0,1]',
-        constraints: '2 <= nums.length <= 10^4, -10^9 <= nums[i] <= 10^9',
-        sampleInput: '[2, 7, 11, 15], target = 9',
-        sampleOutput: '[0, 1]',
-        hints: JSON.stringify(['Use a Hash Map to store complement values as you iterate.']),
-        solutionCode: `function twoSum(nums: number[], target: number): number[] {\n  const map = new Map<number, number>();\n  for (let i = 0; i < nums.length; i++) {\n    const diff = target - nums[i];\n    if (map.has(diff)) return [map.get(diff)!, i];\n    map.set(nums[i], i);\n  }\n  return [];\n}`,
-        explanation: 'Store each element and its index in a hash map. For each number, check if target - num exists in map in O(1) time.',
-        timeComplexity: 'O(N)',
-        spaceComplexity: 'O(N)',
-        companiesAsked: JSON.stringify(['Amazon', 'Google', 'TCS', 'Microsoft', 'Adobe', 'Uber']),
-      },
-      {
-        title: 'Valid Parentheses',
-        category: 'Beginner',
-        difficulty: 'Easy',
-        topics: JSON.stringify(['Strings', 'Stack']),
-        description: 'Given a string `s` containing just the characters `(`, `)`, `{`, `}`, `[` and `]`, determine if the input string is valid.',
-        inputFormat: 's = "()[]{}"',
-        outputFormat: 'true',
-        constraints: '1 <= s.length <= 10^4',
-        sampleInput: '"()[]{}"',
-        sampleOutput: 'true',
-        hints: JSON.stringify(['Push opening brackets to a stack, pop when matching closing bracket appears.']),
-        solutionCode: `function isValid(s: string): boolean {\n  const stack: string[] = [];\n  const pairs: Record<string, string> = { ')': '(', '}': '{', ']': '[' };\n  for (const char of s) {\n    if (char === '(' || char === '{' || char === '[') stack.push(char);\n    else if (stack.pop() !== pairs[char]) return false;\n  }\n  return stack.length === 0;\n}`,
-        explanation: 'Use stack to push open brackets and ensure top matches when closing bracket is encountered.',
-        timeComplexity: 'O(N)',
-        spaceComplexity: 'O(N)',
-        companiesAsked: JSON.stringify(['Amazon', 'Microsoft', 'Meta', 'Infosys', 'Wipro']),
-      },
-      {
-        title: 'Maximum Subarray (Kadane’s Algorithm)',
-        category: 'Intermediate',
-        difficulty: 'Medium',
-        topics: JSON.stringify(['Arrays', 'Dynamic Programming']),
-        description: 'Given an integer array `nums`, find the subarray with the largest sum, and return its sum.',
-        inputFormat: 'nums = [-2,1,-3,4,-1,2,1,-5,4]',
-        outputFormat: '6',
-        constraints: '1 <= nums.length <= 10^5',
-        sampleInput: '[-2,1,-3,4,-1,2,1,-5,4]',
-        sampleOutput: '6',
-        hints: JSON.stringify(['Kadanes algorithm maintains current sum and max sum. Reset current sum if it drops below 0.']),
-        solutionCode: `function maxSubArray(nums: number[]): number {\n  let maxSoFar = nums[0];\n  let currMax = nums[0];\n  for (let i = 1; i < nums.length; i++) {\n    currMax = Math.max(nums[i], currMax + nums[i]);\n    maxSoFar = Math.max(maxSoFar, currMax);\n  }\n  return maxSoFar;\n}`,
-        explanation: 'Kadane algorithm computes local max subarray at index i in linear O(N) time.',
-        timeComplexity: 'O(N)',
-        spaceComplexity: 'O(1)',
-        companiesAsked: JSON.stringify(['Google', 'Amazon', 'TCS Digital', 'Accenture']),
-      },
-    ],
+    data: dsa750,
   });
 
   // 8. Programming Exercises

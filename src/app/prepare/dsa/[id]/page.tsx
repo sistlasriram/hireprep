@@ -19,11 +19,11 @@ export default function DSASolvePage() {
   const [outputResult, setOutputResult] = useState<any>(null);
 
   useEffect(() => {
-    fetch('/api/prepare/dsa')
+    fetch(`/api/prepare/dsa?id=${encodeURIComponent(problemId)}`)
       .then((res) => res.json())
       .then((data) => {
-        const found = data.problems?.find((p: any) => p.id === problemId);
-        setProblem(found || null);
+        const found = data.problem || null;
+        setProblem(found);
         if (found) {
           setUserCode(found.solutionCode || `// Write your TypeScript / JavaScript solution here\nfunction solve() {\n  // Implementation\n}`);
         }
