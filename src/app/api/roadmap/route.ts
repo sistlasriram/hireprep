@@ -1,173 +1,220 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { requireAuth } from '@/lib/auth';
+import { getSessionUser } from '@/lib/auth';
+import { getRoadmapTemplate } from '@/lib/roadmaps';
 
-export async function GET() {
+export const dynamic = 'force-dynamic';
+
+function enrichRoadmapItems(targetRole: string, rawItemsJson: string) {
+  const template = getRoadmapTemplate(targetRole);
+  let parsed: any[] = [];
   try {
-    const user = await requireAuth(['CANDIDATE']);
-    const candidate = await prisma.candidateProfile.findUnique({
-      where: { userId: user.id },
+    parsed = JSON.parse(rawItemsJson || '[]');
+  } catch {
+    parsed = [];
+  }
+  if (parsed.length === 0) return template;
+
+  return parsed.map((item, idx) => {
+    const fallback = template[idx] || template.find((t) => t.category === item.category) || template[0];
+    return {
+      ...fallback,
+      ...item,
+      href: item.href || fallback?.href || '/prepare/technical',
+      description: item.description || fallback?.description || '',
+    };
+  });
+}
+
+function computeCurrentWeek(items: any[]): number {
+  for (let w = 1; w <= 4; w++) {
+    const weekItems = items.filter((i) => i.week === w);
+    if (weekItems.some((i) => !i.completed)) return w;
+  }
+  return 4;
+}
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const requestedRole = searchParams.get('role') || '';
+    const user = await getSessionUser();
+
+    if (user?.role === 'CANDIDATE') {
+      const candidate = await prisma.candidateProfile.findUnique({
+        where: { userId: user.id },
+        include: {
+          testAttempts: { select: { id: true }, take: 1 },
+          mockHRInterviews: { select: { id: true }, take: 1 },
+        },
+      });
+
+      if (candidate) {
+        let roadmap = requestedRole
+          ? await prisma.personalizedRoadmap.findFirst({
+              where: { candidateId: candidate.id, targetRole: requestedRole },
+              orderBy: { updatedAt: 'desc' },
+            })
+          : await prisma.personalizedRoadmap.findFirst({
+              where: { candidateId: candidate.id },
+              orderBy: { updatedAt: 'desc' },
+            });
+
+        if (!roadmap) {
+          const role = requestedRole || 'Full Stack Developer';
+          const initialItems = getRoadmapTemplate(role);
+          roadmap = await prisma.personalizedRoadmap.create({
+            data: {
+              candidateId: candidate.id,
+              targetRole: role,
+              currentWeek: 1,
+              totalWeeks: 4,
+              itemsJson: JSON.stringify(initialItems),
+            },
+          });
+        }
+
+        const enrichedItems = enrichRoadmapItems(roadmap.targetRole, roadmap.itemsJson).map((item) => {
+          if (!item.completed && item.category === 'Tests' && candidate.testAttempts.length > 0) {
+            return { ...item, completed: true };
+          }
+          if (!item.completed && item.category === 'HR' && candidate.mockHRInterviews.length > 0) {
+            return { ...item, completed: true };
+          }
+          return item;
+        });
+
+        return NextResponse.json({
+          roadmap: {
+            ...roadmap,
+            currentWeek: computeCurrentWeek(enrichedItems),
+            itemsJson: JSON.stringify(enrichedItems),
+          },
+          isGuest: false,
+        });
+      }
+    }
+
+    const fallbackRole = requestedRole || 'Full Stack Developer';
+    const template = getRoadmapTemplate(fallbackRole);
+    return NextResponse.json({
+      roadmap: {
+        id: 'guest',
+        targetRole: fallbackRole,
+        currentWeek: 1,
+        totalWeeks: 4,
+        itemsJson: JSON.stringify(template),
+      },
+      isGuest: true,
     });
-
-    if (!candidate) return NextResponse.json({ roadmap: null });
-
-    const roadmap = await prisma.personalizedRoadmap.findFirst({
-      where: { candidateId: candidate.id },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    return NextResponse.json({ roadmap });
   } catch (err: any) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    console.error('Roadmap GET error:', err);
+    return NextResponse.json({ error: 'Failed to load roadmap' }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const user = await requireAuth(['CANDIDATE']);
     const { targetRole } = await req.json();
+    const role = targetRole || 'Full Stack Developer';
+    const user = await getSessionUser();
 
-    const candidate = await prisma.candidateProfile.findUnique({
-      where: { userId: user.id },
-    });
+    if (user?.role === 'CANDIDATE') {
+      const candidate = await prisma.candidateProfile.findUnique({
+        where: { userId: user.id },
+      });
 
-    if (!candidate) return NextResponse.json({ error: 'Candidate profile required.' }, { status: 400 });
+      if (candidate) {
+        let roadmap = await prisma.personalizedRoadmap.findFirst({
+          where: { candidateId: candidate.id, targetRole: role },
+          orderBy: { updatedAt: 'desc' },
+        });
 
-    const roleItemsMap: Record<string, any[]> = {
-      'Full Stack Developer': [
-        { week: 1, title: 'Arrays, Strings & Hashing (DSA)', completed: false, category: 'DSA' },
-        { week: 1, title: 'Quantitative Aptitude Percentages & Profit/Loss', completed: false, category: 'Aptitude' },
-        { week: 1, title: 'HR Preparation: Tell Me About Yourself Pitch', completed: false, category: 'HR' },
-        { week: 2, title: 'Linked Lists, Stacks & Queues (DSA)', completed: false, category: 'DSA' },
-        { week: 2, title: 'DBMS & SQL Revision (ACID, Joins, Indexing)', completed: false, category: 'Technical' },
-        { week: 3, title: 'Trees, Graphs & Dynamic Programming (DSA)', completed: false, category: 'DSA' },
-        { week: 3, title: 'System Design Basics & REST Microservices', completed: false, category: 'Technical' },
-        { week: 4, title: 'Company Placement Mock Tests & Simulated HR Interview', completed: false, category: 'Tests' },
-      ],
-      'Frontend Developer': [
-        { week: 1, title: 'JavaScript ES6+, Closures & Async/Await', completed: false, category: 'Programming' },
-        { week: 1, title: 'Logical Reasoning & Verbal Ability Practice', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'React Hooks, Custom Hooks & Context API', completed: false, category: 'Programming' },
-        { week: 2, title: 'Tailwind CSS, Responsive Grid & Flexbox Layouts', completed: false, category: 'Technical' },
-        { week: 3, title: 'Arrays, Strings, Two Pointers & Sliding Window (DSA)', completed: false, category: 'DSA' },
-        { week: 3, title: 'Frontend Web Performance & DOM Optimization', completed: false, category: 'Technical' },
-        { week: 4, title: 'Frontend Mock Tests & Portfolio Showcase Prep', completed: false, category: 'Tests' },
-      ],
-      'Backend Developer': [
-        { week: 1, title: 'Node.js / Java Spring Boot Core Microservices', completed: false, category: 'Programming' },
-        { week: 1, title: 'Relational Database SQL Indexing & Query Tuning', completed: false, category: 'Technical' },
-        { week: 2, title: 'Arrays, Hash Maps, Stacks & Queues (DSA)', completed: false, category: 'DSA' },
-        { week: 2, title: 'Operating Systems (Processes, Threads, Scheduling)', completed: false, category: 'Technical' },
-        { week: 3, title: 'Trees, Graphs, DP & Greedy Algorithms', completed: false, category: 'DSA' },
-        { week: 3, title: 'Computer Networks (TCP/IP, HTTP/S, Caching, Redis)', completed: false, category: 'Technical' },
-        { week: 4, title: 'Backend System Architecture & Placement Mock Tests', completed: false, category: 'Tests' },
-      ],
-      'Software Developer (SDE)': [
-        { week: 1, title: 'Data Structures: Arrays, Strings, Hashing, Stacks', completed: false, category: 'DSA' },
-        { week: 1, title: 'Quantitative Aptitude & Logical Reasoning Basics', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'Trees, Binary Search, Sorting & Recursion', completed: false, category: 'DSA' },
-        { week: 2, title: 'Object-Oriented Programming (OOP) 4 Pillars', completed: false, category: 'Technical' },
-        { week: 3, title: 'Dynamic Programming & Graph Traversal (BFS/DFS)', completed: false, category: 'DSA' },
-        { week: 3, title: 'System Design Basics & Database Normalization', completed: false, category: 'Technical' },
-        { week: 4, title: 'Amazon / Google Company Mock Tests & HR Prep', completed: false, category: 'Tests' },
-      ],
-      'Data Analyst': [
-        { week: 1, title: 'Advanced SQL (Window Functions, CTEs, Aggregations)', completed: false, category: 'Technical' },
-        { week: 1, title: 'Data Interpretation, Ratios & Percentages', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'Python Pandas, NumPy & Data Wrangling', completed: false, category: 'Programming' },
-        { week: 2, title: 'Descriptive & Inferential Statistics Fundamentals', completed: false, category: 'Technical' },
-        { week: 3, title: 'PowerBI / Tableau Dashboard Creation', completed: false, category: 'Technical' },
-        { week: 3, title: 'Business Analytics Case Studies & Interview Qs', completed: false, category: 'HR' },
-        { week: 4, title: 'Data Analyst Mock Tests & SQL Practice Drills', completed: false, category: 'Tests' },
-      ],
-      'Data Scientist / ML Engineer': [
-        { week: 1, title: 'Python Linear Algebra, Calculus & Statistics', completed: false, category: 'Programming' },
-        { week: 1, title: 'Mathematical Aptitude & Probability Practice', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'Supervised Learning (Regression, Classification)', completed: false, category: 'Technical' },
-        { week: 2, title: 'Feature Engineering & Model Evaluation Metrics', completed: false, category: 'Technical' },
-        { week: 3, title: 'Unsupervised Learning & Deep Learning Basics', completed: false, category: 'Technical' },
-        { week: 3, title: 'Arrays, Strings & Sorting DSA Practice', completed: false, category: 'DSA' },
-        { week: 4, title: 'Machine Learning Placement Tests & HR Prep', completed: false, category: 'Tests' },
-      ],
-      'DevOps & Cloud Engineer': [
-        { week: 1, title: 'Linux Administration, Bash Scripting & Networking', completed: false, category: 'Technical' },
-        { week: 1, title: 'Logical Reasoning & Verbal Aptitude', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'Docker Containerization & Microservices Packaging', completed: false, category: 'Technical' },
-        { week: 2, title: 'Kubernetes Cluster Orchestration & Deployment', completed: false, category: 'Technical' },
-        { week: 3, title: 'Terraform Infrastructure as Code (IaC) & AWS', completed: false, category: 'Technical' },
-        { week: 3, title: 'CI/CD Pipelines (GitHub Actions / Jenkins)', completed: false, category: 'Technical' },
-        { week: 4, title: 'Cloud Infrastructure Mock Tests & HR Interview Prep', completed: false, category: 'Tests' },
-      ],
-      'Mobile App Developer': [
-        { week: 1, title: 'React Native / Flutter UI Components & Navigation', completed: false, category: 'Programming' },
-        { week: 1, title: 'Quantitative Aptitude Basics', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'State Management (Redux Toolkit / Provider)', completed: false, category: 'Programming' },
-        { week: 2, title: 'Mobile REST API Integration & Offline Storage', completed: false, category: 'Technical' },
-        { week: 3, title: 'Arrays, Strings & Hash Tables DSA Drills', completed: false, category: 'DSA' },
-        { week: 3, title: 'App Store / Play Store Build & Deployment', completed: false, category: 'Technical' },
-        { week: 4, title: 'Mobile Developer Placement Tests & HR Interview', completed: false, category: 'Tests' },
-      ],
-      'QA & Automation Test Engineer': [
-        { week: 1, title: 'Software Testing Life Cycle (STLC) & Test Plans', completed: false, category: 'Technical' },
-        { week: 1, title: 'Logical Reasoning & Data Interpretation', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'Java / Python for Test Automation', completed: false, category: 'Programming' },
-        { week: 2, title: 'Selenium WebDriver & TestNG / PyTest Frameworks', completed: false, category: 'Technical' },
-        { week: 3, title: 'API Testing with Postman & RestAssured', completed: false, category: 'Technical' },
-        { week: 3, title: 'Cypress / Playwright End-to-End Testing', completed: false, category: 'Technical' },
-        { week: 4, title: 'QA Placement Mock Tests & Behavioral HR Prep', completed: false, category: 'Tests' },
-      ],
-      'Cybersecurity Specialist': [
-        { week: 1, title: 'Computer Networks (OSI Model, TCP/IP, Wireshark)', completed: false, category: 'Technical' },
-        { week: 1, title: 'Logical Reasoning & Verbal Aptitude', completed: false, category: 'Aptitude' },
-        { week: 2, title: 'Web Application Security (OWASP Top 10)', completed: false, category: 'Technical' },
-        { week: 2, title: 'Cryptography, Public Key Infra & SSL/TLS', completed: false, category: 'Technical' },
-        { week: 3, title: 'Ethical Hacking, Penetration Testing & Linux', completed: false, category: 'Technical' },
-        { week: 3, title: 'Security Information & Event Management (SIEM)', completed: false, category: 'Technical' },
-        { week: 4, title: 'Cybersecurity Placement Tests & HR Interview', completed: false, category: 'Tests' },
-      ],
-    };
+        if (!roadmap) {
+          const items = getRoadmapTemplate(role);
+          roadmap = await prisma.personalizedRoadmap.create({
+            data: {
+              candidateId: candidate.id,
+              targetRole: role,
+              currentWeek: 1,
+              totalWeeks: 4,
+              itemsJson: JSON.stringify(items),
+            },
+          });
+        }
 
-    const items = roleItemsMap[targetRole] || roleItemsMap['Full Stack Developer'];
+        const enriched = enrichRoadmapItems(roadmap.targetRole, roadmap.itemsJson);
+        return NextResponse.json({
+          success: true,
+          roadmap: {
+            ...roadmap,
+            currentWeek: computeCurrentWeek(enriched),
+            itemsJson: JSON.stringify(enriched),
+          },
+          isGuest: false,
+        });
+      }
+    }
 
-    const roadmap = await prisma.personalizedRoadmap.create({
-      data: {
-        candidateId: candidate.id,
-        targetRole,
+    const template = getRoadmapTemplate(role);
+    return NextResponse.json({
+      success: true,
+      roadmap: {
+        id: 'guest',
+        targetRole: role,
         currentWeek: 1,
         totalWeeks: 4,
-        itemsJson: JSON.stringify(items),
+        itemsJson: JSON.stringify(template),
       },
+      isGuest: true,
     });
-
-    return NextResponse.json({ success: true, roadmap });
   } catch (err: any) {
+    console.error('Roadmap POST error:', err);
     return NextResponse.json({ error: 'Server error' }, { status: 400 });
   }
 }
 
 export async function PATCH(req: Request) {
   try {
-    const user = await requireAuth(['CANDIDATE']);
     const { roadmapId, itemIndex, completed } = await req.json();
+    const user = await getSessionUser();
+
+    if (!user || user.role !== 'CANDIDATE' || !roadmapId || roadmapId === 'guest') {
+      return NextResponse.json({ success: true, isGuest: true });
+    }
+
+    const candidate = await prisma.candidateProfile.findUnique({
+      where: { userId: user.id },
+    });
+    if (!candidate) {
+      return NextResponse.json({ error: 'Candidate profile not found.' }, { status: 404 });
+    }
 
     const roadmap = await prisma.personalizedRoadmap.findUnique({
       where: { id: roadmapId },
     });
 
-    if (!roadmap) return NextResponse.json({ error: 'Roadmap not found.' }, { status: 404 });
-
-    const items = JSON.parse(roadmap.itemsJson || '[]');
-    if (items[itemIndex]) {
-      items[itemIndex].completed = completed;
+    if (!roadmap || roadmap.candidateId !== candidate.id) {
+      return NextResponse.json({ error: 'Roadmap not found.' }, { status: 404 });
     }
 
+    const items = enrichRoadmapItems(roadmap.targetRole, roadmap.itemsJson);
+    if (items[itemIndex]) {
+      items[itemIndex].completed = Boolean(completed);
+    }
+
+    const nextWeek = computeCurrentWeek(items);
     const updated = await prisma.personalizedRoadmap.update({
       where: { id: roadmapId },
-      data: { itemsJson: JSON.stringify(items) },
+      data: {
+        currentWeek: nextWeek,
+        itemsJson: JSON.stringify(items),
+      },
     });
 
-    return NextResponse.json({ success: true, roadmap: updated });
+    return NextResponse.json({ success: true, roadmap: updated, isGuest: false });
   } catch (err: any) {
+    console.error('Roadmap PATCH error:', err);
     return NextResponse.json({ error: 'Server error' }, { status: 400 });
   }
 }
