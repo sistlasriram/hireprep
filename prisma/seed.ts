@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { FULL_PLACEMENT_SECTIONS, FULL_PLACEMENT_QUESTIONS } from '../src/lib/mock-test-75';
 import { generate750DSAProblems } from '../src/lib/dsa-750';
+import { TECHNICAL_NOTES_DATA } from '../src/lib/technical-notes-data';
 
 const prisma = new PrismaClient();
 
@@ -761,28 +762,17 @@ async function main() {
     ],
   });
 
-  // 9. Technical Notes
+  // 9. Technical Notes (22 Comprehensive Notes across 6 CS Subjects)
   await prisma.technicalNote.createMany({
-    data: [
-      {
-        category: 'DBMS & SQL',
-        title: 'ACID Properties in Relational Databases',
-        topic: 'Database Fundamentals',
-        summary: 'Core transaction guarantees ensuring database consistency and reliability.',
-        content: `### ACID Properties in Relational Database Management Systems (RDBMS)\n1. **Atomicity**: All operations within a transaction complete successfully, or none do.\n2. **Consistency**: Database transitions strictly from one valid state to another.\n3. **Isolation**: Concurrent transactions execute independently.\n4. **Durability**: Once committed, changes survive system failures.`,
-        difficulty: 'Easy',
-        tags: JSON.stringify(['DBMS', 'SQL', 'ACID', 'Transactions']),
-      },
-      {
-        category: 'OOP',
-        title: 'The 4 Pillars of Object-Oriented Programming',
-        topic: 'Software Engineering Principles',
-        summary: 'Encapsulation, Abstraction, Inheritance, and Polymorphism explained.',
-        content: `### 1. Encapsulation\nBundling data and methods within a single unit.\n### 2. Abstraction\nHiding internal implementation details.\n### 3. Inheritance\nChild class inherits fields and methods from parent.\n### 4. Polymorphism\nAbility of an object to take many forms.`,
-        difficulty: 'Easy',
-        tags: JSON.stringify(['OOP', 'Design', 'Java', 'C++']),
-      },
-    ],
+    data: TECHNICAL_NOTES_DATA.map((n) => ({
+      category: n.category,
+      title: n.title,
+      topic: n.topic,
+      summary: n.summary,
+      content: n.content,
+      difficulty: n.difficulty,
+      tags: JSON.stringify(n.tags),
+    })),
   });
 
   // 10. HR Questions
