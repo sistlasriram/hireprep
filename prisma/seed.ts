@@ -4,6 +4,7 @@ import { FULL_PLACEMENT_SECTIONS, FULL_PLACEMENT_QUESTIONS } from '../src/lib/mo
 import { generate750DSAProblems } from '../src/lib/dsa-750';
 import { TECHNICAL_NOTES_DATA } from '../src/lib/technical-notes-data';
 import { generate600AptitudeQuestions } from '../src/lib/aptitude-600';
+import { HR_QUESTIONS_DATA } from '../src/lib/hr-questions-data';
 
 const prisma = new PrismaClient();
 
@@ -671,26 +672,9 @@ async function main() {
     })),
   });
 
-  // 10. HR Questions
+  // 10. HR & Technical-HR Questions (48 Frequently Asked Questions across Companies & CS Subjects)
   await prisma.hRQuestion.createMany({
-    data: [
-      {
-        question: 'Tell me about yourself.',
-        category: 'Background',
-        expectations: 'Interviewer wants a 90-second structured pitch.',
-        framework: '1. Present\n2. Past\n3. Future',
-        commonMistakes: 'Reciting entire resume line by line.',
-        sampleResponse: 'I am a final-year Computer Science student passionate about full-stack development...',
-      },
-      {
-        question: 'Why should we hire you for this internship / role?',
-        category: 'Behavioral',
-        expectations: 'Demonstrate alignment between your skills and job requirements.',
-        framework: 'Highlight 2 core technical strengths + 1 soft skill.',
-        commonMistakes: 'Generic answers like "I am hard working".',
-        sampleResponse: 'You should hire me because I bring strong algorithmic problem-solving skills combined with practical full-stack deployment experience...',
-      },
-    ],
+    data: HR_QUESTIONS_DATA,
   });
 
   // 11. Mock Tests
