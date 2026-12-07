@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { FULL_PLACEMENT_SECTIONS, FULL_PLACEMENT_QUESTIONS } from '../src/lib/mock-test-75';
 
 const prisma = new PrismaClient();
 
@@ -844,34 +845,13 @@ async function main() {
   // 11. Mock Tests
   await prisma.mockTest.create({
     data: {
-      title: 'TCS NQT National Placement Test 2026',
+      title: 'Full Placement National Mock Test 2026 (75 Qs • 100 Marks)',
       category: 'Full Placement',
-      durationMinutes: 60,
-      totalQuestions: 20,
-      totalMarks: 50,
-      sectionsJson: JSON.stringify([
-        { name: 'Quantitative Aptitude', questionsCount: 8, durationMinutes: 20 },
-        { name: 'Logical Reasoning', questionsCount: 6, durationMinutes: 15 },
-        { name: 'Verbal Ability', questionsCount: 6, durationMinutes: 15 },
-      ]),
-      questionsJson: JSON.stringify([
-        {
-          id: 'q1',
-          section: 'Quantitative Aptitude',
-          question: 'If the price of sugar increases by 25%, by what percentage must a household reduce its consumption so that the expenditure remains unchanged?',
-          options: ['15%', '20%', '25%', '30%'],
-          correctAnswer: 1,
-          marks: 2,
-        },
-        {
-          id: 'q2',
-          section: 'Quantitative Aptitude',
-          question: 'A train 150m long is running at a speed of 54 km/hr. How long will it take to cross a pole?',
-          options: ['8 seconds', '10 seconds', '12 seconds', '15 seconds'],
-          correctAnswer: 1,
-          marks: 2,
-        },
-      ]),
+      durationMinutes: 150,
+      totalQuestions: FULL_PLACEMENT_QUESTIONS.length,
+      totalMarks: 100,
+      sectionsJson: JSON.stringify(FULL_PLACEMENT_SECTIONS),
+      questionsJson: JSON.stringify(FULL_PLACEMENT_QUESTIONS),
     },
   });
 
